@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Coral Reef</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII reef; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones). Single dark look, same shell as the ASCII snowy night. */
+:root {
+  --bg: #020812;
+  --hud: #7d8fa0;
+  --gold: #ffc337;
+  --rec: #ff3b3b;
+  --ink: #e6f1f5;
+  --ink-dim: rgba(230, 241, 245, .58);
+  --card: rgba(4, 14, 24, .78);
+  --edge: rgba(230, 241, 245, .14);
+  --accent: #2ec4c9;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(320px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 64px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+
+/* visit counter (functions/api/visits.js); hidden when the counter cannot be reached */
+.visits {
+  position: fixed; z-index: 20; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font: 500 .76rem/1.2 system-ui, sans-serif;
+  color: rgba(255,255,255,.78); background: rgba(6,16,26,.55); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-variant-numeric: tabular-nums;
+}
+.visits { left: 16px; top: 16px; }
+@media (max-width: 520px) { .visits { font-size: .7rem; padding: 4px 10px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A coral reef under water, drawn in coloured ASCII letters: light rays from the surface, corals on rocks, kelp and sea grass swaying, schools of small fish, a few larger fish, two anemones with clownfish, and bubbles rising. Click the water to scatter the fish, or an anemone to make the clownfish hide."></canvas>
+<div class="visits" id="visits" hidden></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Coral Reef</h1>
+  <div class="field">
+    <span class="field-label" id="light-label">Light</span>
+    <div class="seg" role="group" aria-labelledby="light-label">
+      <button type="button" data-light="day" aria-pressed="true">Day</button>
+      <button type="button" data-light="dusk" aria-pressed="false">Dusk</button>
+      <button type="button" data-light="night" aria-pressed="false">Night</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="turtle-label">Sea turtle</span>
+    <div class="seg" role="group" aria-labelledby="turtle-label">
+      <button type="button" id="turtle">Call the turtle</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Click the water: the fish nearby scatter and bubbles rise. Click an anemone: the clownfish hide in it. At night, plankton glows where things move. Keys: L light · T call the turtle · H cell size · S screenshot · V record · Space pause · R restart.</p>
+</form>
+
+<p class="hint" id="hint">Click the water or an anemone</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// SIM-START: the simulation. Plain JavaScript (no THREE, no DOM), so checks/sim-check.mjs can cut it out and run it.
+// The Python terminal version ports this block line for line; keep the two in step. The view is WORLD_H units
+// tall with y up from the bottom edge; x runs across and the layout scales with the view's width.
+// Everything that feeds back into the fish (steering, bounds, the turtle's path, drift) uses only + - * / and
+// sqrt, so the two ports stay bit for bit the same even though flocking magnifies tiny differences.
+const TAU = Math.PI * 2;
+const LIGHT_MODES = ['day', 'dusk', 'night'];
+const LIGHT = { day: [1, 1, 1, 1, 0], dusk: [1, 0.62, 0.48, 0.6, 0.15], night: [0.17, 0.25, 0.44, 0.1, 1] };   // tint r, g, b, light rays, night glow
+const WORLD_H = 60;
+const SURFACE = 56.5;                      // the underside of the water surface
+const DEEP = [0.015, 0.07, 0.15];          // the blue that far things fade into
+const SCHOOLS = [                          // kind, count, depth z (0 near, 1 far), length, lowest and highest goal
+  ['anthias', 30, 0.12, 1.5, 13, 26],
+  ['fusilier', 40, 0.35, 1.9, 22, 42],
+  ['silver', 46, 0.66, 1.7, 28, 50],
+];
+const BIG = [['angel', 0.18, 4.6, 14, 34], ['parrot', 0.38, 6, 12, 30], ['tang', 0.28, 3.8, 16, 40], ['grouper', 0.58, 7, 10, 24]];   // kind, z, length, heights
+const FISH_H = { anthias: 0.24, fusilier: 0.2, silver: 0.18, clown: 0.27, angel: 0.5, parrot: 0.3, tang: 0.42, grouper: 0.3 };   // half height / length
+const MAXV = 7, MINV = 2.2, NEIGH2 = 30, SEP2 = 4.4, CRUISE = 3.2;
+const SCATTER_R = 12, SCATTER_PUSH = 16, HIDE_R = 6, HIDE_TIME = 4;
+const TURTLE_V = 3.4, TURTLE_FIRST = [12, 20], TURTLE_GAP = [40, 60], TURTLE_Y = 33;
+const MAX_BUBBLES = 260, N_PLANKTON = 320, GLOW_FADE = 0.45;
+const BRANCH_COLS = [[1.0, 0.52, 0.22], [0.72, 0.32, 0.88], [1.0, 0.84, 0.3], [0.35, 0.72, 1.0]];
+const FAN_COLS = [[0.92, 0.18, 0.32], [0.7, 0.24, 0.92], [1.0, 0.48, 0.14]];
+const BRAIN_COLS = [[0.68, 0.74, 0.32], [0.95, 0.68, 0.42], [0.5, 0.85, 0.58]];
+const TUBE_COLS = [[1.0, 0.8, 0.18], [0.86, 0.32, 0.76], [1.0, 0.42, 0.28]];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  return r;
+}
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+// A sine-like wave with period 1 made of two parabolas: smooth, in -1..1, and plain arithmetic.
+function osc(p) { const f = p - Math.floor(p); return f < 0.5 ? 16 * f * (0.5 - f) : -16 * (f - 0.5) * (1 - f); }
+const fog = (c, k) => [c[0] + (DEEP[0] - c[0]) * k, c[1] + (DEEP[1] - c[1]) * k, c[2] + (DEEP[2] - c[2]) * k];   // fade toward the deep blue
+
+// ---- the reef: everything stands at a fraction of the view's width W
+function sandY(x) { return 4 + 1.8 * vnoise(x * 0.06, 3.1); }
+function farY(x) { return 13 + 7 * vnoise(x * 0.045, 2.3) + 2.5 * vnoise(x * 0.2, 5.1); }   // the far reef's skyline
+function bump(u) { if (u <= -1 || u >= 1) return 0; const q = 1 - u * u; return q * q; }
+function groundY(L, x) {                   // the top of the near reef: sand plus three rocky mounds
+  let h = 0;
+  for (const [mx, w, mh] of L.mounds) h += mh * bump((x - mx) / w);
+  return sandY(x) + h * (0.8 + 0.4 * vnoise(x * 0.35, 7.7));
+}
+function layout(W) {
+  return {
+    W,
+    mounds: [[0.13, 12, 11], [0.45, 15, 9], [0.8, 13, 12.5]].map(([f, w, h]) => [f * W, w, h]),   // centre x, half width, height
+    anemones: [0.3 * W, 0.63 * W],
+    vents: [0.2 * W, 0.88 * W],                                                   // where bubbles seep out of the rock
+    kelp: [0.025, 0.07, 0.24, 0.55, 0.585, 0.93, 0.975].map((f) => f * W),
+    sun: 0.32 * W,
+  };
+}
+function branch(r, segs, tips, col, x, y, a, len, w, level) {
+  const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len;
+  segs.push([x, y, x1, y1, w, level]);
+  if (level === 0) { tips.push([x1, y1, col]); return; }
+  for (let k = 0; k < 2; k++) {
+    const da = (k ? 0.45 : -0.45) + (r() - 0.5) * 0.4;
+    branch(r, segs, tips, col, x1, y1, a + da + (Math.PI / 2 - a) * 0.25, len * (0.62 + 0.15 * r()), w * 0.75, level - 1);
+  }
+}
+// One coral standing at (x, y): branching, brain, fan or tube, at scale s and depth z.
+function makeCoral(r, tips, x, y, s, z) {
+  const p = r();
+  const c = { x, y, s, z, type: '', col: null, segs: [], ribs: [], tubes: [], rx: 0, ry: 0, stem: 0 };
+  if (p < 0.32) {
+    c.type = 'branch';
+    c.col = BRANCH_COLS[Math.floor(r() * BRANCH_COLS.length)];
+    const n = 3 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const a = Math.PI / 2 + (k / (n - 1) - 0.5) * 1.5 + (r() - 0.5) * 0.3;
+      branch(r, c.segs, z < 0.5 ? tips : [], c.col, x, y, a, (1.5 + r()) * s, 0.5 * s, 2);
+    }
+  } else if (p < 0.52) {
+    c.type = 'brain';
+    c.col = BRAIN_COLS[Math.floor(r() * BRAIN_COLS.length)];
+    c.rx = (1.6 + 1.2 * r()) * s;
+    c.ry = c.rx * (0.6 + 0.2 * r());
+  } else if (p < 0.74) {
+    c.type = 'fan';
+    c.col = FAN_COLS[Math.floor(r() * FAN_COLS.length)];
+    c.stem = 0.9 * s;
+    const n = 13;
+    for (let k = 0; k < n; k++) {
+      const a = Math.PI / 2 + (k / (n - 1) - 0.5) * 2.0, len = (3.4 + 1.6 * r()) * s;
+      c.ribs.push([a, len]);
+      if (z < 0.5) tips.push([x + Math.cos(a) * len, y + c.stem + Math.sin(a) * len, c.col]);
+    }
+  } else {
+    c.type = 'tube';
+    c.col = TUBE_COLS[Math.floor(r() * TUBE_COLS.length)];
+    const n = 3 + Math.floor(r() * 4);
+    for (let k = 0; k < n; k++) {
+      const tb = [(k - (n - 1) / 2) * 0.85 * s + (r() - 0.5) * 0.3 * s, (1.6 + 3 * r()) * s, (0.5 + 0.2 * r()) * s];
+      c.tubes.push(tb);
+      if (z < 0.5) tips.push([x + tb[0], y + tb[1], c.col]);
+    }
+  }
+  return c;
+}
+
+function makeSim(aspect, seed = 1, light = 'day') {
+  const Wu = WORLD_H * aspect;
+  const sim = { seed, light, Wu, Hu: WORLD_H, t: 0, r: rng(seed * 977 + 13), L: layout(Wu), current: 0,
+                tint: LIGHT[light].slice(0, 3), rays: LIGHT[light][3], night: LIGHT[light][4],
+                corals: [], back: [], tips: [], grass: [], kelp: [], anemones: [], schools: [], big: [], turtle: null,
+                vents: [], bubbles: [], plankton: [], threats: [], movers: [] };
+  const r = sim.r, L = sim.L;
+  let x = 2 + r() * 2;                                    // the near reef
+  while (x < Wu - 2) {
+    const near = L.anemones.some((ax) => Math.abs(x - ax) < 4.5);
+    if (!near) { const s = 0.85 + 0.45 * r(); sim.corals.push(makeCoral(r, sim.tips, x, groundY(L, x) - 0.2, s, 0.05)); }
+    x += 3.6 + 3.6 * r();
+  }
+  x = 1 + r() * 3;                                        // the far reef, small and hazy
+  while (x < Wu - 1) {
+    const s = 0.5 + 0.25 * r();
+    sim.back.push(makeCoral(r, sim.tips, x, farY(x) - 0.3, s, 0.72));
+    x += 4.5 + 4 * r();
+  }
+  x = 0.3;                                                // sea grass on the open sand
+  while (x < Wu) {
+    if (groundY(L, x) - sandY(x) < 0.6) sim.grass.push({ x, h: 1.4 + 3 * r(), ph: r() * TAU, c: r() });
+    x += 0.45 + 0.9 * r();
+  }
+  for (const kx of L.kelp) {
+    const kp = { x: kx, y: farY(kx) - 1.5, h: 26 + 14 * r(), ph: r() * TAU, blades: [] };
+    let side = 1;
+    for (let s = 2.5; s < kp.h - 1; s += 1.8 + 0.8 * r()) { kp.blades.push([s, side, 1.6 + 1.8 * r()]); side = -side; }
+    sim.kelp.push(kp);
+  }
+  for (const ax of L.anemones) {
+    const an = { x: ax, y: groundY(L, ax), hide: 0, rad: 2.4, tent: [], clowns: [] };
+    for (let k = 0; k < 30; k++) an.tent.push([k / 29 - 0.5, 2.6 + 1.0 * r(), r() * TAU]);
+    for (let k = 0; k < 2; k++) an.clowns.push(r() * TAU);
+    sim.anemones.push(an);
+  }
+  for (const [kind, n, z, len, y0, y1] of SCHOOLS) {
+    const cx = r.uniform(0.2, 0.8) * Wu, cy = Math.max(r.uniform(y0, y1), groundY(L, cx) + 6);
+    const s = { kind, z, len, y0, y1, fish: [], gx: cx, gy: cy, timer: r.uniform(4, 10), cx, cy, fear: 0 };
+    for (let i = 0; i < n; i++) {
+      s.fish.push({ x: cx + (r() - 0.5) * 10, y: cy + (r() - 0.5) * 5, vx: 3 + r(), vy: r() - 0.5, wag: r() * TAU, fear: 0 });
+    }
+    sim.schools.push(s);
+  }
+  for (const [kind, z, len, y0, y1] of BIG) {
+    const bx = r.uniform(0.1, 0.9) * Wu, by = Math.max(r.uniform(y0, y1), groundY(L, bx) + len * 0.4 + 1.5);
+    sim.big.push({ kind, z, len, y0, y1, x: bx, y: by, vx: (r() - 0.5) * 2, vy: 0, tx: bx, ty: by, timer: 0, face: 1, fear: 0, wag: r() * TAU });
+  }
+  sim.turtle = { state: 'gone', x: -1000, y: TURTLE_Y, y0: TURTLE_Y, dir: -1, p: 0, timer: r.uniform(TURTLE_FIRST[0], TURTLE_FIRST[1]) };
+  for (const vx of L.vents) sim.vents.push({ x: vx, y: groundY(L, vx), timer: r() });
+  for (let i = 0; i < N_PLANKTON; i++) {
+    const px = r() * Wu, py = 2 + r() * (SURFACE - 2), pz = r();
+    sim.plankton.push({ x: px, y: py, z: pz, ph: r(), g: 0 });
+  }
+  return sim;
+}
+
+function setLight(sim, mode) { if (LIGHT_MODES.includes(mode)) sim.light = mode; }
+function stepLight(sim, dt) {
+  const L = LIGHT[sim.light], k = Math.min(1, dt * 0.7);
+  for (let i = 0; i < 3; i++) sim.tint[i] += (L[i] - sim.tint[i]) * k;
+  sim.rays += (L[3] - sim.rays) * k;
+  sim.night += (L[4] - sim.night) * k;
+}
+function stepBig(sim, dt) {
+  const r = sim.r;
+  for (const b of sim.big) {
+    b.timer -= dt;
+    let dx = b.tx - b.x, dy = b.ty - b.y;
+    if (b.timer <= 0 || dx * dx + dy * dy < 4) {           // a new spot to swim to
+      b.tx = r.uniform(0.08, 0.92) * sim.Wu; b.ty = Math.max(r.uniform(b.y0, b.y1), groundY(sim.L, b.tx) + b.len * 0.4 + 1.5); b.timer = r.uniform(8, 16);
+      dx = b.tx - b.x; dy = b.ty - b.y;
+    }
+    const d = Math.sqrt(dx * dx + dy * dy) + 1e-6, spd = CRUISE * (1 + 1.6 * b.fear), k = Math.min(1, dt * 0.7);
+    b.vx += (dx / d * spd - b.vx) * k;
+    b.vy += (dy / d * spd * 0.5 - b.vy) * k;
+    const lo = groundY(sim.L, b.x) + b.len * 0.35 + 0.8;
+    if (b.y < lo) b.vy += (lo - b.y) * dt * 8;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.vx > 0.25 || b.vx < -0.25) { const g = b.vx > 0 ? 1 : -1; b.face += (g - b.face) * Math.min(1, dt * 2.5); }
+    b.fear = Math.max(0, b.fear - dt * 0.35);
+    b.wag += dt * (2.2 + Math.sqrt(b.vx * b.vx + b.vy * b.vy) * 0.7);
+  }
+}
+function stepTurtle(sim, dt) {
+  const t = sim.turtle;
+  if (t.state === 'gone') {
+    t.timer -= dt;
+    if (t.timer <= 0) { t.state = 'swim'; t.dir = -t.dir; t.x = t.dir > 0 ? -12 : sim.Wu + 12; t.y0 = sim.r.uniform(TURTLE_Y - 5, TURTLE_Y + 6); }
+    else return;
+  }
+  t.x += t.dir * TURTLE_V * dt;
+  t.y = t.y0 + 2.5 * osc(sim.t * 0.05 + 0.1);
+  t.p += dt * 1.15;
+  if ((t.dir > 0 && t.x > sim.Wu + 12) || (t.dir < 0 && t.x < -12)) {
+    t.state = 'gone'; t.x = -1000; t.timer = sim.r.uniform(TURTLE_GAP[0], TURTLE_GAP[1]);
+  }
+}
+function callTurtle(sim) {
+  if (sim.turtle.state !== 'gone') return 'the turtle is already here';
+  sim.turtle.timer = 0;
+  return 'turtle called';
+}
+// Flocking: each fish steers toward its neighbours' middle and heading, away from fish too close, toward the
+// school's goal, off the reef, the surface and the edges, and clear of the big fish and the turtle.
+function stepSchool(sim, s, dt) {
+  const r = sim.r, f = s.fish, n = f.length, W = sim.Wu;
+  s.timer -= dt;
+  if (s.timer <= 0) {                                   // a new goal, never inside the reef
+    s.gx = r.uniform(0.1, 0.9) * W; s.gy = Math.max(r.uniform(s.y0, s.y1), groundY(sim.L, s.gx) + 4); s.timer = r.uniform(6, 14);
+  }
+  for (let i = 0; i < n; i++) {
+    const a = f[i];
+    let cx = 0, cy = 0, ax = 0, ay = 0, sx = 0, sy = 0, k = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const b = f[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+      if (d2 < NEIGH2) {
+        cx += dx; cy += dy; ax += b.vx; ay += b.vy; k++;
+        if (d2 < SEP2) { const q = 1 / (d2 + 0.3); sx -= dx * q; sy -= dy * q; }
+      }
+    }
+    const calm = 1 - Math.min(1, a.fear);
+    let fx = sx * 3, fy = sy * 3 - a.vy * 0.6;
+    if (k > 0) {
+      fx += cx / k * 0.5 * calm + (ax / k - a.vx) * 1.3;
+      fy += cy / k * 0.5 * calm + (ay / k - a.vy) * 1.3;
+    }
+    const gx = s.gx - a.x, gy = s.gy - a.y, gd = Math.sqrt(gx * gx + gy * gy) + 1e-6;
+    fx += gx / gd * 2.4 * calm;
+    fy += gy / gd * 2.4 * calm;
+    const lo = groundY(sim.L, a.x) + 1.8, hi = SURFACE - 2.5;
+    if (a.y < lo) fy += (lo - a.y) * 14 - Math.min(0, a.vy) * 3;
+    if (a.y > hi) fy -= (a.y - hi) * 6;
+    if (a.x < 3) fx += (3 - a.x) * 4;
+    if (a.x > W - 3) fx -= (a.x - W + 3) * 4;
+    for (const m of sim.threats) {
+      const dx = a.x - m.x, dy = a.y - m.y, d2 = dx * dx + dy * dy;
+      if (d2 < m.r2) { const q = (1 - d2 / m.r2) * 12 / (Math.sqrt(d2) + 0.3); fx += dx * q; fy += dy * q; }
+    }
+    a.vx += fx * dt; a.vy += fy * dt;
+    const sp = Math.sqrt(a.vx * a.vx + a.vy * a.vy), top = MAXV * (1 + 1.5 * a.fear);
+    if (sp > top) { a.vx *= top / sp; a.vy *= top / sp; }
+    else if (sp < MINV && sp > 1e-9) { a.vx *= MINV / sp; a.vy *= MINV / sp; }
+    a.fear = Math.max(0, a.fear - dt * 0.5);
+    a.wag += dt * (5 + sp * 1.4);
+  }
+  let cx = 0, cy = 0, fear = 0;                          // move once every fish has steered
+  for (const a of f) { a.x += a.vx * dt; a.y += a.vy * dt; cx += a.x; cy += a.y; fear += a.fear; }
+  s.cx = cx / n; s.cy = cy / n; s.fear = fear / n;
+}
+function stepAnemones(sim, dt) {
+  for (const an of sim.anemones) {
+    an.hide = Math.max(0, an.hide - dt);
+    const target = an.hide > 0 ? 0.25 : 2.4;
+    an.rad += (target - an.rad) * Math.min(1, dt * (an.hide > 0 ? 5 : 1.2));
+  }
+}
+function addBubble(sim, x, y, rad) {
+  sim.bubbles.push({ x, y, r: rad, ph: sim.r(), age: 0 });
+  if (sim.bubbles.length > MAX_BUBBLES) sim.bubbles.shift();
+}
+function stepBubbles(sim, dt) {
+  const r = sim.r;
+  for (const v of sim.vents) {
+    v.timer -= dt;
+    if (v.timer <= 0) { addBubble(sim, v.x + r.uniform(-0.5, 0.5), v.y + 0.3, r.uniform(0.16, 0.4)); v.timer = r.uniform(0.12, 0.8); }
+  }
+  for (const b of sim.bubbles) {
+    b.y += (2 + 4 * b.r) * dt;
+    b.x += (0.9 * osc(sim.t * 1.3 + b.ph) + sim.current * 0.5) * dt;
+    b.r += 0.012 * dt;
+    b.age += dt;
+  }
+  sim.bubbles = sim.bubbles.filter((b) => b.y < SURFACE + 0.3);
+}
+function stepPlankton(sim, dt) {
+  const W = sim.Wu;
+  for (const p of sim.plankton) {
+    p.x += (sim.current * 0.6 + 0.25 * osc(sim.t * 0.05 + p.ph)) * dt;
+    p.y += (0.2 * osc(sim.t * 0.08 + p.ph * 1.7) - 0.04) * dt;
+    if (p.x < 0) p.x += W; else if (p.x >= W) p.x -= W;
+    if (p.y < 2) p.y += SURFACE - 2; else if (p.y > SURFACE) p.y -= SURFACE - 2;
+    p.g = Math.max(0, p.g - dt * GLOW_FADE);
+    for (const m of sim.movers) {                          // anything swimming past makes it glow
+      const dx = p.x - m.x, dy = p.y - m.y;
+      if (dx * dx + dy * dy < m.r2 && p.g < m.k) p.g = m.k;
+    }
+  }
+}
+function stepSim(sim, dt) {
+  sim.t += dt;
+  sim.current = 0.6 * osc(sim.t * 0.035) + 0.25 * osc(sim.t * 0.11 + 0.3);
+  stepLight(sim, dt);
+  stepBig(sim, dt);
+  stepTurtle(sim, dt);
+  sim.threats = sim.big.map((b) => ({ x: b.x, y: b.y, r2: b.len * b.len * 0.8 }));
+  if (sim.turtle.state === 'swim') sim.threats.push({ x: sim.turtle.x, y: sim.turtle.y, r2: 64 });
+  for (const s of sim.schools) stepSchool(sim, s, dt);
+  stepAnemones(sim, dt);
+  stepBubbles(sim, dt);
+  sim.movers = sim.big.map((b) => ({ x: b.x, y: b.y, r2: b.len * b.len * 0.5, k: 0.4 + 0.6 * b.fear }));
+  for (const s of sim.schools) sim.movers.push({ x: s.cx, y: s.cy, r2: 36, k: 0.3 + 0.7 * s.fear });
+  if (sim.turtle.state === 'swim') sim.movers.push({ x: sim.turtle.x, y: sim.turtle.y, r2: 49, k: 0.9 });
+  stepPlankton(sim, dt);
+}
+
+// A click at (x, y): bubbles burst out and the plankton there lights up. On an anemone the clownfish hide;
+// anywhere else every fish within SCATTER_R darts away from the spot.
+function poke(sim, x, y) {
+  const r = sim.r;
+  for (let i = 0; i < 14; i++) addBubble(sim, x + r.uniform(-1.2, 1.2), y + r.uniform(-0.8, 0.8), r.uniform(0.15, 0.45));
+  for (const p of sim.plankton) { const dx = p.x - x, dy = p.y - y; if (dx * dx + dy * dy < 64) p.g = 1; }
+  for (const an of sim.anemones) {
+    const dx = x - an.x, dy = y - an.y - 2.5;
+    if (dx * dx + dy * dy < HIDE_R * HIDE_R) { an.hide = HIDE_TIME; return 'the clownfish hide in the anemone'; }
+  }
+  let n = 0;
+  for (const s of sim.schools) {
+    for (const a of s.fish) {
+      const dx = a.x - x, dy = a.y - y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d < SCATTER_R) {
+        const push = SCATTER_PUSH * (1 - d / SCATTER_R), q = 1 / (d + 1e-6);
+        a.vx += dx * q * push; a.vy += dy * q * push; a.fear = 1; n++;
+      }
+    }
+  }
+  for (const b of sim.big) {
+    const dx = b.x - x, dy = b.y - y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < SCATTER_R) {
+      const q = 1 / (d + 1e-6);
+      b.tx = clamp(b.x + dx * q * 20, 0.05 * sim.Wu, 0.95 * sim.Wu); b.ty = clamp(b.y + dy * q * 8, b.y0, b.y1);
+      b.timer = 6; b.fear = 1; n++;
+    }
+  }
+  return n ? `${n} fish scatter` : 'bubbles';
+}
+
+const fishCount = (sim) => sim.schools.reduce((n, s) => n + s.fish.length, 0) + sim.big.length + 2 * sim.anemones.length;
+function turtleText(sim) {
+  const t = sim.turtle;
+  return t.state === 'gone' ? `turtle in ${Math.ceil(t.timer)} s` : 'turtle passing';
+}
+function statusText(sim) {
+  return `coral reef · ${sim.light} · ${fishCount(sim)} fish · ${sim.bubbles.length} bubbles · ${turtleText(sim)}`;
+}
+
+// ---- drawing as points: push(x, y, r, g, b, size, layer). Layers, back to front: 0 far corals (static), 1 kelp and
+// far fish, 2 rocks and near corals (static), 3 anemones, sea grass, near fish and the turtle, 4 bubbles and
+// plankton (round), 5 soft additive glow. Layers 0-4 are lit by the light's tint; the glow is not.
+function emitCoral(c, push, layer) {
+  const k = c.z * 0.9, s = c.s;
+  if (c.type === 'branch') {
+    for (const [x0, y0, x1, y1, w, level] of c.segs) {
+      const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(len / 0.25 - 1e-9)), m = Math.max(1, Math.ceil(w / 0.25 - 1e-9));
+      const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      for (let a = 0; a <= n; a++) {
+        const t = a / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+        const f = 0.55 + 0.2 * (2 - level) + 0.15 * t;                  // darker at the base, pale toward the tips
+        const col = fog([Math.min(1, c.col[0] * f + 0.1 * t * (level === 0 ? 1 : 0)), Math.min(1, c.col[1] * f), Math.min(1, c.col[2] * f)], k);
+        for (let b = 0; b < m; b++) {
+          const o = (m === 1 ? 0 : b / (m - 1) - 0.5) * w;
+          push(x + nx * o, y + ny * o, col[0], col[1], col[2], Math.max(0.3, w / m * 1.3), layer);
+        }
+      }
+      if (level === 0) { const tc = fog([Math.min(1, c.col[0] + 0.25), Math.min(1, c.col[1] + 0.25), Math.min(1, c.col[2] + 0.25)], k); push(x1, y1, tc[0], tc[1], tc[2], 0.45 * Math.max(0.6, s), layer); }
+    }
+  } else if (c.type === 'brain') {
+    for (let gy = 0; gy < c.ry; gy += 0.25) {
+      for (let gx = -c.rx; gx <= c.rx; gx += 0.25) {
+        const qx = gx / c.rx, qy = gy / c.ry;
+        if (qx * qx + qy * qy >= 1) continue;
+        const g = Math.sin(gx * 2.8 / s + 3.5 * vnoise(gx * 0.9 / s + c.x, gy * 0.9 / s + 2));   // the winding grooves
+        const f = (0.5 + 0.5 * qy) * (Math.abs(g) < 0.35 ? 0.45 : 1);
+        const col = fog([c.col[0] * f, c.col[1] * f, c.col[2] * f], k);
+        push(c.x + gx, c.y + gy, col[0], col[1], col[2], 0.32, layer);
+      }
+    }
+  } else if (c.type === 'fan') {
+    const ox = c.x, oy = c.y + c.stem, dark = fog([c.col[0] * 0.5, c.col[1] * 0.45, c.col[2] * 0.45], k);
+    for (let y = c.y; y < oy; y += 0.25) push(ox, y, dark[0], dark[1], dark[2], 0.36 * Math.max(1, s), layer);
+    const rib = fog(c.col, k), net = fog([c.col[0] * 0.75, c.col[1] * 0.7, c.col[2] * 0.75], k);
+    for (const [a, len] of c.ribs) {
+      for (let q = 0; q < len; q += 0.22) push(ox + Math.cos(a) * q, oy + Math.sin(a) * q, rib[0], rib[1], rib[2], 0.3, layer);
+    }
+    const a0 = c.ribs[0][0], a1 = c.ribs[c.ribs.length - 1][0], nr = c.ribs.length;
+    for (let rr = 0.7 * s; rr < 5 * s; rr += 0.7 * s) {          // the mesh between the ribs
+      for (let a = a0; a <= a1; a += 0.22 / rr) {
+        const u = (a - a0) / (a1 - a0) * (nr - 1), i = Math.min(nr - 2, Math.floor(u)), f = u - i;
+        const lim = c.ribs[i][1] * (1 - f) + c.ribs[i + 1][1] * f;
+        if (rr < lim) push(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr, net[0], net[1], net[2], 0.26, layer);
+      }
+    }
+  } else {
+    for (const [dx, h, w] of c.tubes) {
+      for (let gy = 0; gy < h; gy += 0.25) {
+        for (let gx = -w; gx <= w; gx += 0.25) {
+          const f = gy > h - 0.4 ? 1.15 : 0.6 + 0.4 * (1 - Math.abs(gx) / w);
+          const col = fog([Math.min(1, c.col[0] * f), Math.min(1, c.col[1] * f), Math.min(1, c.col[2] * f)], k);
+          push(c.x + dx + gx, c.y + gy, col[0], col[1], col[2], 0.3, layer);
+        }
+      }
+      const hole = fog([0.06, 0.03, 0.05], k);
+      for (let gx = -w * 0.55; gx <= w * 0.55; gx += 0.25) push(c.x + dx + gx, c.y + h - 0.05, hole[0], hole[1], hole[2], 0.3, layer);
+    }
+  }
+}
+function emitRocks(sim, push) {
+  for (let x = 0.15; x < sim.Wu; x += 0.35) {
+    const top = groundY(sim.L, x), bot = sandY(x) - 0.5;
+    if (top - bot < 1.0) continue;
+    for (let y = bot; y < top; y += 0.35) {
+      const n = vnoise(x * 0.9, y * 0.9), e = top - y;
+      let c;
+      if (e < 0.6) c = [0.78, 0.7, 0.52];                                    // the lit top
+      else if (n > 0.7) c = [0.7, 0.32, 0.58];                                // pink coralline crust
+      else if (n < 0.22) c = [0.24, 0.5, 0.28];                               // green algae
+      else { const v = 0.32 + 0.24 * vnoise(x * 2.3, y * 2.3); c = [v, v * 0.82, v * 0.68]; }
+      const sh = (0.6 + 0.4 * Math.min(1, (y - bot) / 5)) * (0.75 + 0.25 * Math.min(1, e / 1.5) * (1 - Math.min(1, e / 6)) * 2);   // darker toward the sand and deep inside
+      push(x, y, c[0] * sh, c[1] * sh, c[2] * sh, 0.42, 2);
+    }
+  }
+}
+// The parts that never move, uploaded once per layout.
+function emitStatic(sim, push) {
+  for (const c of sim.back) emitCoral(c, push, 0);
+  emitRocks(sim, push);
+  for (const c of sim.corals) emitCoral(c, push, 2);
+}
+
+function fishCol(kind, xn, yn) {
+  const tail = xn < -0.4;
+  if (kind === 'anthias') return tail ? [0.85, 0.4, 0.95] : yn < -0.35 ? [1.0, 0.75, 0.6] : [1.0, 0.45, 0.36];
+  if (kind === 'fusilier') return tail ? [1.0, 0.82, 0.2] : yn > 0.3 ? [0.22, 0.45, 1.0] : yn > -0.05 ? [1.0, 0.85, 0.22] : [0.82, 0.88, 0.95];
+  if (kind === 'silver') return yn > 0.35 ? [0.25, 0.38, 0.52] : [0.72, 0.8, 0.88];
+  if (kind === 'clown') {
+    if (xn < -0.56) return [0.08, 0.04, 0.02];
+    return Math.abs(xn - 0.22) < 0.06 || Math.abs(xn + 0.1) < 0.065 || (xn < -0.36 && xn > -0.45) ? [1, 1, 1] : [1.0, 0.42, 0.03];
+  }
+  if (kind === 'angel') {
+    if (tail) return [1.0, 0.82, 0.15];
+    if (xn > 0.3) return yn > -0.2 && yn < 0.45 ? [0.06, 0.06, 0.18] : [1.0, 0.85, 0.3];
+    return Math.sin(xn * 34 + yn * 5) > 0.5 ? [1.0, 0.85, 0.2] : [0.1, 0.2, 0.78];
+  }
+  if (kind === 'parrot') {
+    if (tail) return [0.9, 0.45, 0.78];
+    if (xn > 0.38) return [0.4, 0.85, 0.75];
+    return hash2(Math.floor((xn + 1) * 14), Math.floor((yn + 2) * 5)) > 0.62 ? [0.9, 0.5, 0.78] : [0.12, 0.68, 0.58];
+  }
+  if (kind === 'tang') {
+    if (tail) return [1.0, 0.85, 0.1];
+    return yn > 0.3 - Math.abs(xn) && yn < 0.62 && xn > -0.28 && xn < 0.26 ? [0.03, 0.03, 0.08] : [0.1, 0.28, 0.95];
+  }
+  return yn < -0.45 ? [0.6, 0.45, 0.3] : vnoise(xn * 9 + 4, yn * 3.2) > 0.62 ? [0.65, 0.5, 0.32] : [0.38, 0.25, 0.13];   // grouper
+}
+// A fish seen from the side, nose toward face (+1 right, -1 left; in between while it turns), tail swinging with wag.
+function emitFish(push, kind, x, y, face, len, z, wag, tilt, layer) {
+  const H = FISH_H[kind] * len, st = Math.max(0.24, len / 13), k = z * 0.7, sw = Math.sin(wag);
+  for (let gx = -0.62 * len; gx <= 0.5 * len; gx += st) {
+    const xn = gx / len;
+    let hh;
+    if (xn > -0.4) { const q = (xn - 0.05) / 0.45; hh = q >= 1 ? 0 : H * Math.sqrt(1 - q * q); }
+    else hh = H * (0.16 + 2.4 * (-0.4 - xn));                         // the tail fin fans out
+    const off = sw * 0.6 * H * Math.max(0, -0.15 - xn) * 2.2;
+    for (let gy = -hh; gy <= hh + 1e-9; gy += st) {
+      const c = fog(fishCol(kind, xn, gy / H), k);
+      push(x + face * gx, y + gy + off + tilt * gx, c[0], c[1], c[2], st * 1.25, layer);
+    }
+  }
+  const e = fog([0.02, 0.02, 0.03], k);
+  push(x + face * 0.34 * len, y + 0.2 * H + tilt * 0.34 * len, e[0], e[1], e[2], st * 1.1, layer);
+}
+function emitSchool(s, push, layer) {
+  const len = s.len * (1 - 0.4 * s.z);
+  for (const a of s.fish) {
+    const tilt = clamp(a.vy / (Math.abs(a.vx) + 1), -0.5, 0.5);
+    emitFish(push, s.kind, a.x, a.y, a.vx < 0 ? -1 : 1, len, s.z, a.wag, tilt, layer);
+  }
+}
+function emitBig(b, push, layer) {
+  const tilt = clamp(b.vy / (Math.abs(b.vx) + 1), -0.35, 0.35);
+  emitFish(push, b.kind, b.x, b.y, b.face, b.len * (1 - 0.4 * b.z), b.z, b.wag, tilt, layer);
+}
+function emitKelp(sim, push) {
+  const t = sim.t, STALK = fog([0.32, 0.44, 0.1], 0.3), BLADE = fog([0.46, 0.62, 0.14], 0.3), FLOAT = fog([0.7, 0.62, 0.2], 0.3);
+  for (const kp of sim.kelp) {
+    const sway = (s) => { const u = s / kp.h; return (1.3 * Math.sin(t * 0.45 + kp.ph + s * 0.08) + sim.current * 2.5) * u * Math.sqrt(u); };
+    for (let s = 0; s < kp.h; s += 0.3) push(kp.x + sway(s), kp.y + s, STALK[0], STALK[1], STALK[2], 0.62, 1);
+    for (const [sb, side, ln] of kp.blades) {
+      const bx = kp.x + sway(sb), by = kp.y + sb, fl = 0.6 * Math.sin(t * 0.9 + kp.ph + sb);
+      push(bx + side * 0.3, by + 0.15, FLOAT[0], FLOAT[1], FLOAT[2], 0.55, 1);
+      for (let q = 0.3; q < ln; q += 0.25) push(bx + side * q * 0.85, by + q * 0.5 - q * q * 0.06 + fl * q * 0.15, BLADE[0], BLADE[1], BLADE[2], 0.5, 1);
+    }
+  }
+}
+function emitGrass(sim, push) {
+  for (const g of sim.grass) {
+    const y0 = sandY(g.x), sw = 0.6 * Math.sin(sim.t * 1.1 + g.ph) + sim.current * 0.8;
+    for (let s = 0; s < g.h; s += 0.3) {
+      const u = s / g.h, f = 0.8 + 0.4 * g.c;
+      push(g.x + sw * u * u * g.h * 0.4, y0 + s, (0.12 + 0.28 * u) * f, (0.38 + 0.34 * u) * f, (0.12 + 0.14 * u) * f, 0.34, 3);
+    }
+  }
+}
+function emitAnemones(sim, push) {
+  for (const an of sim.anemones) {
+    for (let j = 0; j < an.clowns.length; j++) {              // the clownfish, behind the tentacles when they hide
+      const th = sim.t * (0.9 + 0.25 * j) + an.clowns[j], rad = an.rad * (1 + 0.2 * j);
+      const cx = an.x + rad * Math.cos(th) * 1.4, cy = an.y + 4.2 + rad * 0.55 * Math.sin(th);
+      emitFish(push, 'clown', cx, cy, Math.sin(th) > 0 ? -1 : 1, 2.0, 0.05, sim.t * 9 + an.clowns[j], 0, 3);
+    }
+    for (let y = 0; y < 1.8; y += 0.3) {
+      for (let x = -1.6; x <= 1.6; x += 0.3) push(an.x + x, an.y + y, 0.62, 0.22, 0.4, 0.36, 3);
+    }
+    for (const [o, ln, ph] of an.tent) {
+      let px = an.x + o * 3.4, py = an.y + 1.8;
+      const a0 = Math.PI / 2 - o * 2.4;
+      for (let s = 0; s < ln; s += 0.25) {
+        const a = a0 + 0.5 * Math.sin(sim.t * 1.4 + ph + s * 1.1) + sim.current * 0.3, u = s / ln;
+        px += Math.cos(a) * 0.25; py += Math.sin(a) * 0.25;
+        push(px, py, 0.9 + 0.1 * u, 0.42 + 0.48 * u, 0.62 + 0.33 * u, 0.36, 3);
+      }
+    }
+  }
+}
+function limb(P, x0, y0, a, len, w, col, st) {   // a tapering flipper from (x0, y0) at angle a
+  const ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
+  for (let s = 0; s <= len; s += st) {
+    const u = s / len, half = w * (0.5 + 1.2 * u * (1 - u)) * (1 - 0.5 * u);
+    for (let o = -half; o <= half + 1e-9; o += st) P(x0 + ux * s + nx * o, y0 + uy * s + ny * o, col);
+  }
+}
+function emitTurtle(sim, push) {
+  const t = sim.turtle;
+  if (t.state === 'gone') return;
+  const sc = 1, k = 0.15, d = t.dir, st = 0.26, rx = 4.2 * sc, ry = 2.4 * sc, cx = t.x, cy = t.y;
+  const SKIN = [0.66, 0.64, 0.4], SKIN2 = [0.36, 0.34, 0.18];
+  const P = (gx, gy, c) => { const f = fog(c, k); push(cx + d * gx, cy + gy, f[0], f[1], f[2], st * 1.3, 3); };
+  const stroke = Math.sin(t.p * Math.PI);
+  limb(P, -rx * 0.75, -ry * 0.3, Math.PI + 0.7 + 0.25 * stroke, 2.0 * sc, 0.6 * sc, SKIN2, st);    // rear flipper
+  limb(P, rx * 0.35, -ry * 0.2, Math.PI + 0.6 - 0.55 * stroke, 3.8 * sc, 0.8 * sc, SKIN2, st);     // far front flipper
+  for (let gy = -0.9 * sc; gy <= 0.9 * sc; gy += st) {                                              // neck and head
+    for (let gx = rx - 0.4; gx <= rx + 2.0 * sc; gx += st) {
+      const hx = (gx - rx - 0.9 * sc) / sc, hy = (gy - 0.15 * sc) / (0.75 * sc), nx = (gx - rx + 0.2) / sc, ny = gy / (0.6 * sc);
+      if (hx * hx + hy * hy < 1 || nx * nx + ny * ny < 1) P(gx, gy, hash2(Math.floor(gx * 3 + 50), Math.floor(gy * 3 + 50)) > 0.7 ? SKIN2 : SKIN);
+    }
+  }
+  P(rx + 1.35 * sc, 0.35 * sc, [0.02, 0.02, 0.02]);
+  for (let gy = -ry * 0.55; gy <= ry; gy += st) {                                                 // the shell
+    for (let gx = -rx; gx <= rx; gx += st) {
+      const qx = gx / rx, qy = gy > 0 ? gy / ry : gy / (ry * 0.55), q = qx * qx + qy * qy;
+      if (q >= 1) continue;
+      let c;
+      if (gy < -ry * 0.25) c = [0.72, 0.66, 0.42];                                                 // the pale underside
+      else if (q > 0.8) c = [0.7, 0.6, 0.3];                                                       // the rim
+      else {
+        const u = (gx + 20) / (1.5 * sc), v = (gy + 20) / (1.15 * sc) + (Math.floor(u) % 2) * 0.5;
+        const fu = u - Math.floor(u), fv = v - Math.floor(v), h = hash2(Math.floor(u), Math.floor(v));
+        c = fu < 0.14 || fv < 0.16 ? [0.2, 0.14, 0.05] : [0.58 + 0.16 * h, 0.42 + 0.12 * h, 0.16];   // plates
+      }
+      P(gx, gy, c);
+    }
+  }
+  limb(P, rx * 0.5, -ry * 0.4, Math.PI + 0.85 - 0.65 * stroke, 4.6 * sc, 1.0 * sc, SKIN, st);      // near front flipper
+}
+// The parts that move or change, every frame.
+function emitDynamic(sim, push) {
+  emitKelp(sim, push);
+  for (const s of sim.schools) if (s.z >= 0.5) emitSchool(s, push, 1);
+  for (const b of sim.big) if (b.z >= 0.5) emitBig(b, push, 1);
+  emitAnemones(sim, push);
+  emitGrass(sim, push);
+  for (const s of sim.schools) if (s.z < 0.5) emitSchool(s, push, 3);
+  for (const b of sim.big) if (b.z < 0.5) emitBig(b, push, 3);
+  emitTurtle(sim, push);
+  for (const b of sim.bubbles) push(b.x, b.y, 0.55, 0.82, 0.95, b.r * 2, 4);
+  for (const p of sim.plankton) { const c = 0.2 + 0.25 * p.z; push(p.x, p.y, c * 0.8, c * 0.9, c, 0.12 + 0.14 * p.z, 4); }
+  const T = sim.tint, ry = sim.rays, sx = sim.L.sun;          // the sun (or the moon) through the surface
+  push(sx, SURFACE + 2, 0.3 * ry * T[0], 0.42 * ry * T[1], 0.45 * ry * T[2], 30, 5);
+  push(sx, SURFACE + 1.5, 0.55 * ry * T[0], 0.6 * ry * T[1], 0.55 * ry * T[2], 7, 5);
+  if (sim.night > 0.02) {
+    const nk = sim.night;
+    push(sx, SURFACE + 1.5, 0.12 * nk, 0.16 * nk, 0.22 * nk, 9, 5);
+    for (const [x, y, c] of sim.tips) push(x, y, c[0] * 0.5 * nk, c[1] * 0.5 * nk, c[2] * 0.5 * nk, 1.6, 5);   // corals glow a little at night
+    for (const an of sim.anemones) push(an.x, an.y + 3.6, 0.32 * nk, 0.12 * nk, 0.38 * nk, 9, 5);
+    for (const p of sim.plankton) {
+      const v = nk * p.g;
+      if (v > 0.02) { push(p.x, p.y, 0.15 * v, 0.8 * v, 0.95 * v, 2.6, 5); push(p.x, p.y, 0.4 * v, 1.0 * v, 1.0 * v, 0.7, 5); }
+    }
+  }
+  for (const b of sim.bubbles) push(b.x - b.r * 0.3, b.y + b.r * 0.3, 0.1 * ry, 0.13 * ry, 0.14 * ry, b.r * 3, 5);
+}
+// SIM-END
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const SEED = 1;
+const LAYER_MAX = [7000, 5000, 22000, 9000, 1200, 2500];
+// Colour management off before the first THREE.Color is built, so colours reach the shaders unchanged.
+THREE.ColorManagement.enabled = false;
+const BG = new THREE.Color(0x020812);
+
+const state = {
+  light: LIGHT_MODES.includes(params.get('light')) ? params.get('light') : 'day',
+  paused: false, cellIdx: 1, recording: false,
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (reduceMotion.matches) state.paused = true;
+
+// ---------- renderer + ASCII pass ----------
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 }, aspect = 1;
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const screenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// ---------- reef scene: water, light rays, surface, far reef and sand (one shader), then six point layers ----------
+// The shader uses a GLSL port of the SIM block's hash2, vnoise, sandY and farY (unsigned 32-bit maths, as in
+// WebGL 2), the same maths as the terminal version's cells.
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.OrthographicCamera(0, 1, WORLD_H, 0, -1, 1);
+const F = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));   // a JS number as a GLSL float literal
+
+const waterUniforms = {
+  uSize: { value: new THREE.Vector2(1, WORLD_H) }, uTime: { value: 0 }, uRays: { value: 1 },
+  uTint: { value: new THREE.Vector3(1, 1, 1) },
+};
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float; precision highp int;
+    uniform vec2 uSize; uniform float uTime, uRays; uniform vec3 uTint;
+    varying vec2 vUv;
+    const float SURFACE = ${F(SURFACE)};
+    const vec3 DEEP = vec3(${DEEP.map(F).join(', ')});
+    float hash2(int x, int y){ uint h = uint(x) * 374761393u + uint(y) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u;
+      return float(h ^ (h >> 16u)) / 4294967296.0; }
+    float vnoise(float x, float y){ float xi = floor(x), yi = floor(y), xf = x - xi, yf = y - yi;
+      float u = xf * xf * (3.0 - 2.0 * xf), v = yf * yf * (3.0 - 2.0 * yf); int X = int(xi), Y = int(yi);
+      float a = hash2(X, Y), b = hash2(X + 1, Y), c = hash2(X, Y + 1), d = hash2(X + 1, Y + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+    float sandY(float x){ return 4.0 + 1.8 * vnoise(x * 0.06, 3.1); }
+    float farY(float x){ return 13.0 + 7.0 * vnoise(x * 0.045, 2.3) + 2.5 * vnoise(x * 0.2, 5.1); }
+    float rays(float x, float y){                                      // slanted shafts of light from the surface
+      float u = x + (SURFACE - y) * 0.45;
+      float r = max(0.0, 0.55 * sin(u * 0.19 + uTime * 0.23) + 0.45 * sin(u * 0.37 - uTime * 0.17 + 1.7) + 0.3 * sin(u * 0.071 + uTime * 0.11 + 4.0) - 0.55);
+      return r * r * 3.2 * clamp(1.0 - (SURFACE - y) / 50.0, 0.0, 1.0); }
+    float caustic(float x, float y){                                   // the moving net of light on the sand
+      float a = sin(x * 0.9 + 1.6 * sin(y * 1.1 + uTime * 0.8) + uTime * 0.5);
+      float b = sin(x * 0.55 - y * 1.3 + 1.4 * sin(x * 0.42 - uTime * 0.6));
+      float c = 1.0 - abs(a + b) * 0.5; c = c * c; return c * c; }
+    void main(){
+      vec2 p = vUv * uSize; float x = p.x, y = p.y; vec3 col;
+      float sy = sandY(x), fy = farY(x);
+      if (y < sy) {                                                    // sand with ripples, fading into the blue at the back
+        float rip = 0.5 + 0.5 * sin(x * 1.25 + 3.0 * vnoise(x * 0.18, y * 0.6));
+        vec3 alb = vec3(0.22, 0.19, 0.14) * (0.7 + 0.3 * rip) * (0.75 + 0.25 * vnoise(x * 0.5 + 9.0, y * 2.0));
+        float back = y / sy;
+        alb = mix(alb, DEEP, 0.35 * back);
+        col = alb + vec3(0.5, 0.55, 0.45) * caustic(x, y) * uRays * (1.0 - 0.4 * back);
+      } else if (y < fy) {                                             // the far reef, a hazy wall
+        float n = vnoise(x * 0.5, y * 0.5);
+        col = vec3(0.09, 0.19, 0.27) * (0.7 + 0.6 * n);
+        if (vnoise(x * 0.9 + 3.0, y * 0.9) > 0.75) col = vec3(0.19, 0.17, 0.3);
+        if (y > fy - 0.8) col = vec3(0.17, 0.31, 0.38);
+        col += vec3(0.05, 0.1, 0.11) * rays(x, y) * uRays;
+      } else {                                                         // open water, lighter toward the surface
+        float t = y / uSize.y;
+        col = mix(vec3(0.01, 0.05, 0.12), vec3(0.05, 0.22, 0.32), pow(t, 1.4));
+        col += vec3(0.14, 0.28, 0.3) * rays(x, y) * uRays;
+        float wave = SURFACE + 0.7 * sin(x * 0.33 + uTime * 0.9) + 0.4 * sin(x * 0.81 - uTime * 1.3);
+        if (y > wave) {
+          float q = 0.5 + 0.5 * sin(x * 0.9 + uTime * 1.6 + 2.0 * sin(x * 0.21 - uTime * 0.7));
+          col = vec3(0.12, 0.34, 0.42) + vec3(0.2, 0.3, 0.3) * q * uRays;
+        } else if (y > wave - 0.5) col += vec3(0.15, 0.25, 0.25) * uRays;   // the bright line under the surface
+      }
+      gl_FragColor = vec4(col * uTint, 1.0);
+    }`,
+});
+const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), waterMat);
+waterMesh.frustumCulled = false;
+waterMesh.renderOrder = 0;
+scene.add(waterMesh);
+
+const pointUniforms = { uPx: { value: 1 }, uTint: waterUniforms.uTint };
+// kind: 'square' (solid), 'round' (solid disc, bubbles and plankton) or 'glow' (soft additive, not tinted)
+function makeLayer(max, kind) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(new Float32Array(max), 1));
+  geo.setDrawRange(0, 0);
+  const frag = {
+    square: `uniform vec3 uTint; varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol * uTint, 1.0); }`,
+    round: `uniform vec3 uTint; varying vec3 vCol; void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol * uTint, 1.0); }`,
+    glow: `varying vec3 vCol; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0), 1.0); }`,
+  }[kind];
+  const mat = new THREE.ShaderMaterial({
+    uniforms: pointUniforms, depthTest: false, depthWrite: false,
+    transparent: kind === 'glow', blending: kind === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: `
+      attribute vec3 color; attribute float size; uniform float uPx; varying vec3 vCol;
+      void main(){ vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * uPx); }`,
+    fragmentShader: frag,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.n = 0;
+  return pts;
+}
+const KINDS = ['square', 'square', 'square', 'square', 'round', 'glow'];
+const layers = LAYER_MAX.map((max, i) => makeLayer(max, KINDS[i]));
+layers.forEach((L, i) => { L.renderOrder = i + 1; });
+scene.add(...layers);
+const STATIC_LAYERS = [0, 2];
+
+function pushPoint(x, y, r, g, b, size, layer) {
+  const L = layers[layer], geo = L.geometry, n = L.userData.n;
+  if (n >= geo.attributes.size.count) return;
+  geo.attributes.position.array.set([x, y, 0], n * 3);
+  geo.attributes.color.array.set([r, g, b], n * 3);
+  geo.attributes.size.array[n] = size;
+  L.userData.n = n + 1;
+}
+function commit(ids) {
+  for (const i of ids) {
+    const geo = layers[i].geometry;
+    geo.setDrawRange(0, layers[i].userData.n);
+    for (const k of ['position', 'color', 'size']) geo.attributes[k].needsUpdate = true;
+  }
+}
+function uploadStatic() {
+  for (const i of STATIC_LAYERS) layers[i].userData.n = 0;
+  emitStatic(sim, pushPoint);
+  commit(STATIC_LAYERS);
+}
+const DYNAMIC_LAYERS = [1, 3, 4, 5];
+function uploadDynamic() {
+  for (const i of DYNAMIC_LAYERS) layers[i].userData.n = 0;
+  emitDynamic(sim, pushPoint);
+  commit(DYNAMIC_LAYERS);
+}
+
+// ---------- simulation state ----------
+let sim = null;
+let lastClick = '';
+
+function syncView() {
+  waterUniforms.uSize.value.set(sim.Wu, sim.Hu);
+  waterUniforms.uTime.value = sim.t;
+  waterUniforms.uRays.value = sim.rays;
+  waterUniforms.uTint.value.set(sim.tint[0], sim.tint[1], sim.tint[2]);
+  waterMesh.scale.set(sim.Wu, sim.Hu, 1);
+  waterMesh.position.set(sim.Wu / 2, sim.Hu / 2, 0);
+  camera.left = 0; camera.right = sim.Wu; camera.top = sim.Hu; camera.bottom = 0;
+  camera.updateProjectionMatrix();
+}
+// The layout follows the view's width, so a new size starts the reef again.
+function restart() {
+  sim = makeSim(aspect, SEED, state.light);
+  lastClick = '';
+  uploadStatic();
+}
+function changeLight(mode) {
+  if (!LIGHT_MODES.includes(mode)) return;
+  state.light = mode;
+  setLight(sim, mode);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  // 2 texels per cell across and 3.5 down, so a texel is square on screen and round points stay round.
+  const rw = cols * 2, rh = Math.round(rows * 3.5);
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  pointUniforms.uPx.value = rh / WORLD_H;
+  const newAspect = (cols * cw) / (rows * ch);
+  const changed = Math.abs(newAspect - aspect) > 1e-6;
+  aspect = newAspect;
+  if (sim && changed) restart();
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (typeof MediaRecorder === 'undefined') return;
+  const stream = canvas.captureStream(30);
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!type) return;
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `coral-reef.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+function clickAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width * sim.Wu;
+  const y = (1 - (clientY - rect.top) / rect.height) * sim.Hu;
+  lastClick = poke(sim, x, y);
+}
+function turtleNow() { lastClick = callTurtle(sim); }
+canvas.addEventListener('pointerdown', (e) => { hideHint(); canvas.focus(); clickAt(e.clientX, e.clientY); });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  hideHint();
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') restart();
+  else if (k === 'l') changeLight(LIGHT_MODES[(LIGHT_MODES.indexOf(state.light) + 1) % LIGHT_MODES.length]);
+  else if (k === 't') turtleNow();
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else return;
+  syncPanel();
+});
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+for (const b of panel.querySelectorAll('[data-light]')) {
+  b.addEventListener('click', () => { changeLight(b.dataset.light); syncPanel(); });
+}
+document.getElementById('turtle').addEventListener('click', turtleNow);
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  for (const b of panel.querySelectorAll('[data-light]')) b.setAttribute('aria-pressed', String(b.dataset.light === state.light));
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+}
+
+// ---------- overlays ----------
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr'),
+      hudTL = document.getElementById('hud-tl'), visitsEl = document.getElementById('visits');
+function statusLine() {
+  const second = `index.html · ${CELL_SIZES[state.cellIdx]}px cells · grid ${grid.cols}×${grid.rows}${state.paused ? ' · paused' : ''}${lastClick ? ` · last click: ${lastClick}` : ''}`;
+  return `${statusText(sim)}\n${second}`;
+}
+function updateOverlays() {
+  hudBL.textContent = statusLine();
+  hudTR.textContent = `◆ t ${sim.t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, so it steps aside while a recording runs.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
+}
+
+// ---------- loop ----------
+function draw() {
+  syncView();
+  uploadDynamic();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, screenCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => b && download(b, 'coral-reef.png')); }
+  updateOverlays();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) stepSim(sim, dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+restart();
+syncPanel();
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) restarts the reef, runs it to t seconds in 1/30 s steps, pauses and draws that frame
+// (background tabs throttle requestAnimationFrame).
+window.__reef = { state, sim: () => sim, setLight: changeLight, poke: (x, y) => poke(sim, x, y), callTurtle: () => callTurtle(sim), grid: () => grid,
+  drawAt: (t) => { restart(); while (sim.t + 1e-9 < t) stepSim(sim, Math.min(1 / 30, t - sim.t)); state.paused = true; draw(); return hudBL.textContent; } };
+
+// visit counter: one visit per browser per day, counted by functions/api/visits.js on Cloudflare.
+// If the counter cannot be reached (for example on a local server) it stays hidden.
+(async function showVisits() {
+  const el = document.getElementById('visits');
+  const key = 'coralreef-visit-day';
+  const today = new Date().toISOString().slice(0, 10);
+  let counted = false;
+  try { counted = localStorage.getItem(key) === today; } catch (e) { /* storage blocked: count once per load */ }
+  try {
+    const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const { count } = await res.json();
+    if (!Number.isFinite(count)) return;
+    try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
+    el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
+  } catch (e) { /* no counter: nothing to show */ }
+})();
+</script>
+</body>
+</html>
